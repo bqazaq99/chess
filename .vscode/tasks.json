@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Шахматы • запуск",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "run.py"
+      ],
+      "windows": {
+        "command": "python"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

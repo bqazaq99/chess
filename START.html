@@ -1,0 +1,610 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>До первого хода</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5f0;margin:0;color:#182c35;font:16px/1.5 'Segoe UI',sans-serif}
+main{max-width:982px;margin:auto;padding:32px 23px}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header,footer{color:#476266;font-size:14px}header{border-bottom:1px solid #bacac7;padding-bottom:16px}
+h1,h2{font:normal 26px Georgia;margin:0 0 16px}h1{font-size:clamp(36px,6vw,60px);margin:28px 0 7px}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;margin:24px 0 16px}
+article{background:white;border-radius:17px;padding:26px;border:1px solid #d6e0dd}
+.dark{background:#103741;color:white}label{flex:1;font-size:14px;font-weight:600}input[type=number],select{padding:10px;border:1px solid #b1c4c3;border-radius:7px;font:16px 'Segoe UI';margin:6px 0 16px;display:block;width:100%;color:inherit}input[type=checkbox]{accent-color:#165a57}button{background:#f1f5f3;color:#214c4e;padding:9px 15px;border:0;border-radius:7px;cursor:pointer}button:hover{background:#dcece6}
+strong{display:block;font:normal 34px Georgia;margin:5px 0}small{opacity:.86}#bar{background:#6493ab;height:14px;margin:12px 0 20px;border-radius:7px;overflow:hidden}#fill{height:100%;background:#faf8eb}
+table{border-collapse:collapse;width:100%;font-size:15px}td{padding:9px 3px;text-align:right;border-bottom:1px solid #ddd}td:first-child{text-align:left}tr:first-child{font-weight:600}footer{margin-top:20px}a{color:#165a57}summary{cursor:pointer}details{margin:16px 0}
+@media(max-width:700px){.grid{grid-template-columns:1fr}article{padding:17px}main{padding:14px}td{font-size:13px}}
+</style>
+<main><header><b>♞ &nbsp; ШАХМАТЫ &nbsp; / &nbsp; LICHESS</b><span>Уалиев Сержан</span></header>
+<h1>До первого хода</h1>Кто победит, если партия закончится без ничьей?
+<div class="grid"><article><h2>Условия партии</h2>
+<div class="row"><label>Рейтинг белых<input type="number" min="700" max="2800" value="1650" id="w"></label><label>Рейтинг чёрных<input type="number" min="700" max="2800" value="1550" id="b"></label></div>
+<div class="row"><label>Минут на игрока<input type="number" id="m" min="0" max="180" value="10"></label><label>Добавка за ход, с<input type="number" id="s" min="0" max="180" value="0"></label></div>
+<div class="row"><label><input type="checkbox" id="rated" checked> На рейтинг</label><button id="swap">Поменять рейтинги</button></div></article>
+<article class="dark"><h2 id="title"></h2><div id="output"><div class="row"><div>Белые<strong id="white"></strong></div><div>Чёрные<strong id="black"></strong></div></div>
+<div id="bar"><div id="fill"></div></div><p id="guess"></p><p id="simple"></p><small>Вероятности условны. Ничьи исключены из расчёта. При равных рейтингах правило выбирает белых.</small></div><div id="warning"></div></article></div>
+<article><h2>Сравнение на тестовой выборке</h2><div id="summary"></div><p id="conclusion"></p>
+<details><summary>Проверка на трёх временных блоках</summary><div id="cv"></div></details>
+<details><summary>Как часто выигрывает фаворит?</summary><select id="group"><option value="gap">Разница рейтингов</option><option value="level">Средний рейтинг</option><option value="clock">Контроль времени</option><option value="mode">Тип партии</option></select><div id="segments"></div><small>Обучающая выборка. Исключены партии с равными рейтингами.</small></details></article>
+<footer><span>Автономная версия · расчёт на устройстве</span><a href="report/ChessRating.pdf">Отчёт в PDF</a></footer></main>
+<script>
+const data={
+  "tests": [
+    {
+      "n": 1102,
+      "wins": 728,
+      "share": 0.6606170598911071,
+      "effect": 0.16061705989110708,
+      "low": 0.132145993510152,
+      "high": 0.18797222703252625,
+      "p": 3.78807323646248e-27,
+      "holm": 7.57614647292496e-27
+    },
+    {
+      "n": 1112,
+      "wins": 595,
+      "share": 0.5350719424460432,
+      "effect": 0.03507194244604317,
+      "low": 0.00568613580706645,
+      "high": 0.06421626778567713,
+      "p": 0.010448858153708938,
+      "holm": 0.010448858153708938
+    }
+  ],
+  "segments": {
+    "gap": [
+      {
+        "group": "150–299",
+        "n": 3450,
+        "unequal": 3450,
+        "fav": 0.7133333333333334,
+        "white": 0.527536231884058
+      },
+      {
+        "group": "300+",
+        "n": 2850,
+        "unequal": 2850,
+        "fav": 0.8347368421052631,
+        "white": 0.531578947368421
+      },
+      {
+        "group": "0–49",
+        "n": 3489,
+        "unequal": 3336,
+        "fav": 0.520083932853717,
+        "white": 0.5124677558039553
+      },
+      {
+        "group": "50–149",
+        "n": 4489,
+        "unequal": 4489,
+        "fav": 0.6052572956114948,
+        "white": 0.5239474270438851
+      }
+    ],
+    "level": [
+      {
+        "group": "до 1400",
+        "n": 3778,
+        "unequal": 3759,
+        "fav": 0.6770417664272413,
+        "white": 0.5362625727898359
+      },
+      {
+        "group": "1400–1799",
+        "n": 7726,
+        "unequal": 7602,
+        "fav": 0.6394369902657195,
+        "white": 0.523039088791095
+      },
+      {
+        "group": "от 1800",
+        "n": 2774,
+        "unequal": 2764,
+        "fav": 0.6823444283646889,
+        "white": 0.5075702956020187
+      }
+    ],
+    "clock": [
+      {
+        "group": "10–29 мин",
+        "n": 11414,
+        "unequal": 11296,
+        "fav": 0.6570467422096318,
+        "white": 0.5225162081654109
+      },
+      {
+        "group": "от 30 мин",
+        "n": 1316,
+        "unequal": 1290,
+        "fav": 0.6612403100775194,
+        "white": 0.53419452887538
+      },
+      {
+        "group": "до 10 мин",
+        "n": 1548,
+        "unequal": 1539,
+        "fav": 0.6608187134502924,
+        "white": 0.5219638242894057
+      }
+    ],
+    "mode": [
+      {
+        "group": "Обычная",
+        "n": 2835,
+        "unequal": 2738,
+        "fav": 0.674945215485756,
+        "white": 0.5291005291005291
+      },
+      {
+        "group": "Рейтинговая",
+        "n": 11443,
+        "unequal": 11387,
+        "fav": 0.6537279353648898,
+        "white": 0.5221532814821288
+      }
+    ]
+  },
+  "cohorts": [
+    {
+      "month": "2013-08",
+      "n": 9,
+      "back": 0,
+      "share": 0.0
+    },
+    {
+      "month": "2013-09",
+      "n": 15,
+      "back": 0,
+      "share": 0.0
+    },
+    {
+      "month": "2013-12",
+      "n": 31,
+      "back": 4,
+      "share": 0.12903225806451613
+    },
+    {
+      "month": "2014-01",
+      "n": 106,
+      "back": 5,
+      "share": 0.04716981132075472
+    },
+    {
+      "month": "2014-02",
+      "n": 43,
+      "back": 4,
+      "share": 0.09302325581395349
+    },
+    {
+      "month": "2014-03",
+      "n": 127,
+      "back": 5,
+      "share": 0.03937007874015748
+    },
+    {
+      "month": "2014-04",
+      "n": 80,
+      "back": 5,
+      "share": 0.0625
+    },
+    {
+      "month": "2014-05",
+      "n": 91,
+      "back": 6,
+      "share": 0.06593406593406594
+    },
+    {
+      "month": "2014-06",
+      "n": 109,
+      "back": 3,
+      "share": 0.027522935779816515
+    },
+    {
+      "month": "2014-07",
+      "n": 85,
+      "back": 2,
+      "share": 0.023529411764705882
+    },
+    {
+      "month": "2014-08",
+      "n": 76,
+      "back": 3,
+      "share": 0.039473684210526314
+    },
+    {
+      "month": "2014-09",
+      "n": 28,
+      "back": 0,
+      "share": 0.0
+    },
+    {
+      "month": "2014-10",
+      "n": 78,
+      "back": 3,
+      "share": 0.038461538461538464
+    },
+    {
+      "month": "2014-11",
+      "n": 135,
+      "back": 6,
+      "share": 0.044444444444444446
+    },
+    {
+      "month": "2014-12",
+      "n": 56,
+      "back": 1,
+      "share": 0.017857142857142856
+    },
+    {
+      "month": "2015-01",
+      "n": 111,
+      "back": 5,
+      "share": 0.04504504504504504
+    },
+    {
+      "month": "2015-02",
+      "n": 124,
+      "back": 8,
+      "share": 0.06451612903225806
+    },
+    {
+      "month": "2015-03",
+      "n": 57,
+      "back": 2,
+      "share": 0.03508771929824561
+    },
+    {
+      "month": "2015-04",
+      "n": 33,
+      "back": 0,
+      "share": 0.0
+    },
+    {
+      "month": "2015-05",
+      "n": 30,
+      "back": 1,
+      "share": 0.03333333333333333
+    },
+    {
+      "month": "2015-06",
+      "n": 77,
+      "back": 2,
+      "share": 0.025974025974025976
+    },
+    {
+      "month": "2015-07",
+      "n": 103,
+      "back": 0,
+      "share": 0.0
+    },
+    {
+      "month": "2015-08",
+      "n": 61,
+      "back": 4,
+      "share": 0.06557377049180328
+    },
+    {
+      "month": "2015-09",
+      "n": 113,
+      "back": 5,
+      "share": 0.04424778761061947
+    },
+    {
+      "month": "2015-10",
+      "n": 101,
+      "back": 6,
+      "share": 0.0594059405940594
+    },
+    {
+      "month": "2015-11",
+      "n": 126,
+      "back": 3,
+      "share": 0.023809523809523808
+    },
+    {
+      "month": "2015-12",
+      "n": 133,
+      "back": 11,
+      "share": 0.08270676691729323
+    },
+    {
+      "month": "2016-01",
+      "n": 178,
+      "back": 6,
+      "share": 0.033707865168539325
+    },
+    {
+      "month": "2016-02",
+      "n": 154,
+      "back": 9,
+      "share": 0.05844155844155844
+    },
+    {
+      "month": "2016-03",
+      "n": 224,
+      "back": 14,
+      "share": 0.0625
+    },
+    {
+      "month": "2016-04",
+      "n": 187,
+      "back": 8,
+      "share": 0.0427807486631016
+    },
+    {
+      "month": "2016-05",
+      "n": 216,
+      "back": 12,
+      "share": 0.05555555555555555
+    },
+    {
+      "month": "2016-06",
+      "n": 240,
+      "back": 7,
+      "share": 0.029166666666666667
+    },
+    {
+      "month": "2016-07",
+      "n": 180,
+      "back": 10,
+      "share": 0.05555555555555555
+    },
+    {
+      "month": "2016-08",
+      "n": 260,
+      "back": 8,
+      "share": 0.03076923076923077
+    },
+    {
+      "month": "2016-09",
+      "n": 205,
+      "back": 6,
+      "share": 0.02926829268292683
+    },
+    {
+      "month": "2016-10",
+      "n": 264,
+      "back": 12,
+      "share": 0.045454545454545456
+    },
+    {
+      "month": "2016-11",
+      "n": 408,
+      "back": 20,
+      "share": 0.049019607843137254
+    },
+    {
+      "month": "2016-12",
+      "n": 539,
+      "back": 21,
+      "share": 0.03896103896103896
+    },
+    {
+      "month": "2017-01",
+      "n": 449,
+      "back": 27,
+      "share": 0.060133630289532294
+    },
+    {
+      "month": "2017-02",
+      "n": 568,
+      "back": 28,
+      "share": 0.04929577464788732
+    },
+    {
+      "month": "2017-03",
+      "n": 678,
+      "back": 41,
+      "share": 0.06047197640117994
+    },
+    {
+      "month": "2017-04",
+      "n": 696,
+      "back": 43,
+      "share": 0.0617816091954023
+    },
+    {
+      "month": "2017-05",
+      "n": 704,
+      "back": 44,
+      "share": 0.0625
+    },
+    {
+      "month": "2017-06",
+      "n": 854,
+      "back": 72,
+      "share": 0.08430913348946135
+    }
+  ],
+  "outcomes": {
+    "white": 7475,
+    "black": 6803
+  },
+  "audit": {
+    "rows": 20058,
+    "columns": 16,
+    "missing": 0,
+    "full_duplicates": 429,
+    "outliers": {
+      "white_rating": 135,
+      "black_rating": 91,
+      "minutes": 1734,
+      "seconds": 865
+    },
+    "duplicates": 945,
+    "dates": 516,
+    "draws": 888,
+    "same_id": 2,
+    "n": 18223,
+    "start": "2013-08-17",
+    "end": "2017-09-04",
+    "outcomes": {
+      "white": 9543,
+      "black": 8680
+    }
+  },
+  "cv": {
+    "Правило рейтинга": [
+      0.6472675656493967,
+      0.6468531468531469,
+      0.6431535269709544
+    ],
+    "Логистическая регрессия": [
+      0.6504613200851668,
+      0.6475524475524476,
+      0.6313969571230982
+    ],
+    "Дерево решений": [
+      0.6405251951738822,
+      0.6503496503496503,
+      0.6282849239280774
+    ]
+  },
+  "best": "Логистическая регрессия",
+  "train": 14278,
+  "test": 3776,
+  "end_train": "2017-08-22",
+  "start_test": "2017-08-24",
+  "buffer": 169,
+  "final": {
+    "model": {
+      "correct": 2415,
+      "acc": 0.6395656779661016,
+      "matrix": [
+        [
+          1409,
+          570
+        ],
+        [
+          791,
+          1006
+        ]
+      ]
+    },
+    "rule": {
+      "correct": 2402,
+      "acc": 0.6361228813559322,
+      "matrix": [
+        [
+          1268,
+          711
+        ],
+        [
+          663,
+          1134
+        ]
+      ]
+    },
+    "interval": [
+      -0.0013455667444110416,
+      0.008579116887718934
+    ],
+    "blocks": [
+      {
+        "start": "2017-08-24",
+        "end": "2017-08-26",
+        "n": 646,
+        "model": 0.6300309597523219,
+        "rule": 0.6238390092879257
+      },
+      {
+        "start": "2017-08-27",
+        "end": "2017-08-29",
+        "n": 973,
+        "model": 0.6248715313463515,
+        "rule": 0.6300102774922919
+      },
+      {
+        "start": "2017-08-30",
+        "end": "2017-09-01",
+        "n": 1250,
+        "model": 0.6464,
+        "rule": 0.6416
+      },
+      {
+        "start": "2017-09-02",
+        "end": "2017-09-04",
+        "n": 907,
+        "model": 0.6527012127894156,
+        "rule": 0.6438809261300992
+      }
+    ],
+    "importance": {
+      "Рейтинг белых": 0.028575211864406723,
+      "Рейтинг чёрных": 0.027648305084745695,
+      "Разница рейтингов": 0.07076271186440673,
+      "Минуты": 0.0001853813559321571,
+      "Добавка за ход": 0.0014830508474575788,
+      "Рейтинговая игра": -4.4408920985006264e-17
+    },
+    "errors": [
+      {
+        "min_gap": 0,
+        "n": 1290,
+        "wrong": 614
+      },
+      {
+        "min_gap": 50,
+        "n": 1270,
+        "wrong": 478
+      },
+      {
+        "min_gap": 150,
+        "n": 731,
+        "wrong": 194
+      },
+      {
+        "min_gap": 300,
+        "n": 485,
+        "wrong": 75
+      }
+    ]
+  },
+  "params": {
+    "kind": "logit",
+    "mean": [
+      1576.5511976467292,
+      1568.6112900966523,
+      7.9399075500770415,
+      14.188401736937946,
+      5.437386188541812,
+      0.8014427791007144
+    ],
+    "scale": [
+      290.231369667554,
+      293.15142789423203,
+      259.05123320149596,
+      18.240358760844295,
+      14.146576068415747,
+      0.3989138389777913
+    ],
+    "coef": [
+      0.2921038334945143,
+      -0.3294989792397962,
+      0.7001348331471531,
+      -0.010760854643792813,
+      0.03495461855931761,
+      -0.003490897233906949
+    ],
+    "bias": 0.11116918888290968
+  }
+},P=data.params,F=data.final;
+const $=id=>document.getElementById(id),pct=x=>(x*100).toFixed(2).replace('.',',')+' %';
+function probability(x){
+ if(P.kind==='tree'){let i=0;while(true){const [k,v,l,r,p]=P.nodes[i];if(l<0)return p;i=x[k]<=v?l:r}}
+ let z=P.bias;for(let i=0;i<x.length;i++)z+=(x[i]-P.mean[i])/P.scale[i]*P.coef[i];
+ return 1/(1+Math.exp(-z))}
+function calc(){
+ const keys=['w','b','m','s'],[w,b,m,s]=keys.map(k=>Number($(k).value));
+ const ok=keys.every(k=>$(k).value!==''&&$(k).checkValidity())&&m+s>0;
+ $('output').hidden=!ok;$('warning').textContent=ok?'':'Введите целые рейтинги от 700 до 2800 и корректное время от 0 до 180. Минуты и добавка не могут одновременно равняться нулю.';
+ if(!ok)return;
+ const p=probability([w,b,w-b,m,s,+$('rated').checked]);
+ $('white').textContent=pct(p);$('black').textContent=pct(1-p);$('fill').style.width=p*100+'%';
+ $('guess').textContent='Прогноз модели — '+(p>0.5?'белые':'чёрные');
+ $('simple').textContent='Правило рейтинга — '+(w>=b?'белые':'чёрные')}
+function table(rows){return '<table>'+rows.map(a=>'<tr>'+a.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>'}
+$('title').textContent=data.best;
+$('summary').innerHTML=table([['Метод','Верно из '+data.test,'Accuracy'],['Правило рейтинга',F.rule.correct,pct(F.rule.acc)],[data.best,F.model.correct,pct(F.model.acc)]]);
+$('conclusion').textContent='Разница в точности — '+((F.model.acc-F.rule.acc)*100).toFixed(2).replace('.',',')+' п. п. 95% интервал от '+F.interval.map(n=>(100*n).toFixed(2).replace('.',',')).join(' до ')+' п. п. '+(F.interval[0]<=0&&F.interval[1]>=0?'Устойчивое преимущество не подтверждено.':'');
+$('cv').innerHTML=table([['Метод','Блок 1','Блок 2','Блок 3'],...Object.entries(data.cv).map(([k,v])=>[k,...v.map(pct)])]);
+$('group').onchange=()=>{$('segments').innerHTML=table([['Группа','Партий','Победы фаворита'],...data.segments[$('group').value].map(r=>[r.group,r.unequal,pct(r.fav)])])};
+$('group').onchange();$('swap').onclick=()=>{let temp=$('b').value;$('b').value=$('w').value;$('w').value=temp;calc()};
+for(const id of ['w','b','m','s','rated'])$(id).oninput=calc;calc();
+</script></html>
