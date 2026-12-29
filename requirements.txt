@@ -6,3 +6,5 @@ threadpoolctl==3.6.0
 streamlit==1.45.1
 pillow==11.2.1
 ipykernel==6.29.5
+pyarrow==17.0.0
+pandas==2.2.3
